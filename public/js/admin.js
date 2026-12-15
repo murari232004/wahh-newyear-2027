@@ -59,12 +59,22 @@
     opts.area ? h('textarea', { name, rows: opts.rows || 4 }, value ?? '') : h('input', { name, value: value ?? '', type: opts.type || 'text', placeholder: opts.ph || '' }));
 
   /* ---------- BOOKINGS ---------- */
+  const CAT = { single_boy: 'Single Boy', single_girl: 'Single Girl', boys_group: 'Only Boys Group', girls_group: 'Only Girls Group',
+    couple: 'Couple', family: 'Family (5)', family_custom: 'Family – custom price request' };
+  const OLD_CAT = { individual: 'Individual (mixed, earlier version)' };
+  const catLabel = (c) => CAT[c] || OLD_CAT[c] || 'General (old form)';
+  const rupee = (n) => '₹' + Number(n || 0).toLocaleString('en-IN');
   async function bookings() {
-    main.append(...head('Booking Enquiries', 'Everyone who filled the form. Mark them as you follow up on WhatsApp.'));
+    main.append(...head('Booking Enquiries', 'Everyone who used the booking form. Mark them as you follow up on WhatsApp. Prices are calculated by the website, so nobody can change them.'));
     const stats = h('div', { class: 'stats' }); main.append(stats);
-    const filter = h('select', { style: 'width:auto' }, ['All', 'Pending', 'Contacted', 'Confirmed', 'Cancelled'].map(s => h('option', { value: s }, s)));
-    const search = h('input', { placeholder: 'Search name or mobile…', style: 'max-width:260px' });
-    main.append(h('div', { class: 'row', style: 'margin-bottom:14px' }, search, filter,
+    const filter = h('select', { style: 'width:auto' }, ['All statuses', 'Pending', 'Contacted', 'Confirmed', 'Cancelled'].map(s => h('option', { value: s }, s)));
+    const catF = h('select', { style: 'width:auto' }, h('option', { value: '' }, 'All categories'),
+      h('optgroup', { label: 'Individual / Group' }, ['single_boy', 'single_girl', 'boys_group', 'girls_group'].map(k => h('option', { value: k }, CAT[k]))),
+      h('option', { value: 'ind_all' }, 'All Individual / Group'),
+      ['couple', 'family', 'family_custom'].map(k => h('option', { value: k }, CAT[k])),
+      h('option', { value: 'legacy' }, 'Older bookings'));
+    const search = h('input', { placeholder: 'Search name or mobile…', style: 'max-width:240px' });
+    main.append(h('div', { class: 'row', style: 'margin-bottom:14px' }, search, catF, filter,
       h('a', { class: 'b right', href: '/api/admin/bookings.csv' }, '⬇ Download Excel / CSV'),
       h('button', { class: 'b', onclick: () => render() }, '↻ Refresh')));
     const wrap = h('div', { class: 'tbl-wrap' }); main.append(wrap);
@@ -72,29 +82,39 @@
     try { rows = await api('/api/admin/bookings'); } catch (e) { return toast(e.message, true); }
     const draw = () => {
       const by = (st) => rows.filter(r => r.status === st);
-      const sum = (a) => a.reduce((n, r) => n + Number(r.participants), 0);
+      const ppl = (a) => a.reduce((n, r) => n + Number(r.participants || 0), 0);
+      const amt = (a) => a.reduce((n, r) => n + Number(r.amount || 0), 0);
+      const custom = rows.filter(r => r.category === 'family_custom' && r.status !== 'Confirmed' && r.status !== 'Cancelled').length;
       stats.replaceChildren(
-        h('div', { class: 'stat' }, h('b', {}, rows.length), h('span', {}, `Total enquiries · ${sum(rows)} people`)),
-        ...['Pending', 'Contacted', 'Confirmed'].map(st => h('div', { class: 'stat' }, h('b', {}, by(st).length), h('span', {}, `${st} · ${sum(by(st))} people`))));
+        h('div', { class: 'stat' }, h('b', {}, rows.length), h('span', {}, `Total enquiries · ${ppl(rows)} people`)),
+        ...['Pending', 'Contacted'].map(st => h('div', { class: 'stat' }, h('b', {}, by(st).length), h('span', {}, `${st} · ${ppl(by(st))} people`))),
+        h('div', { class: 'stat' }, h('b', {}, by('Confirmed').length), h('span', {}, `Confirmed · ${ppl(by('Confirmed'))} people · ${rupee(amt(by('Confirmed')))}`)),
+        h('div', { class: 'stat' + (custom ? ' warn' : '') }, h('b', {}, custom), h('span', {}, 'Family price requests to quote')));
       const q = search.value.trim().toLowerCase();
-      const list = rows.filter(r => (filter.value === 'All' || r.status === filter.value) && (!q || r.name.toLowerCase().includes(q) || r.mobile.includes(q)));
+      const list = rows.filter(r => (filter.value === 'All statuses' || r.status === filter.value)
+        && (!catF.value || (catF.value === 'legacy' ? (!r.category || r.category === 'individual')
+          : catF.value === 'ind_all' ? ['single_boy', 'single_girl', 'boys_group', 'girls_group'].includes(r.category) : r.category === catF.value))
+        && (!q || r.name.toLowerCase().includes(q) || r.mobile.includes(q.replace(/\D/g, '') || q)));
       wrap.replaceChildren(h('table', {},
-        h('thead', {}, h('tr', {}, ['Date', 'Name', 'Mobile', 'People', 'Message', 'Status', ''].map(t => h('th', {}, t)))),
+        h('thead', {}, h('tr', {}, ['Date', 'Customer', 'Category', 'Male / Female / Total', 'Price', 'Message', 'Status', ''].map(t => h('th', {}, t)))),
         h('tbody', {}, list.length ? list.map(r => {
           const sel = h('select', { onchange: () => run(async () => { await api('/api/admin/bookings/' + r.id, { method: 'PATCH', body: { status: sel.value } }); r.status = sel.value; draw(); }, 'Status updated') },
             ['Pending', 'Contacted', 'Confirmed', 'Cancelled'].map(s => h('option', { value: s, selected: s === r.status }, s)));
-          return h('tr', {},
-            h('td', {}, new Date(r.created_at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })),
-            h('td', {}, h('strong', {}, r.name)),
-            h('td', {}, h('a', { href: 'tel:' + r.mobile, style: 'color:var(--gold)' }, r.mobile), h('br'),
+          const isCustom = r.category === 'family_custom';
+          return h('tr', { class: isCustom ? 'row-custom' : '' },
+            h('td', {}, new Date(r.created_at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }), r.ref ? h('div', { class: 'tag' }, r.ref) : null),
+            h('td', {}, h('strong', {}, r.name), h('br'), h('a', { href: 'tel:' + r.mobile, style: 'color:var(--gold)' }, r.mobile), ' · ',
               h('a', { href: 'https://wa.me/91' + r.mobile, target: '_blank', rel: 'noopener', class: 'tag' }, 'WhatsApp ↗')),
-            h('td', {}, String(r.participants)),
+            h('td', {}, h('span', { class: 'cat-pill c-' + (r.category || 'legacy') }, catLabel(r.category)), CAT[r.category] && r.category.includes('_') && !r.category.startsWith('family') ? h('div', { class: 'tag' }, 'Individual / Group') : null, r.couples ? h('div', { class: 'tag' }, `${r.couples} couple${r.couples > 1 ? 's' : ''}`) : null),
+            h('td', {}, r.category ? `${r.males ?? 0} M / ${r.females ?? 0} F / ` : '', h('strong', {}, String(r.participants))),
+            h('td', {}, isCustom ? h('strong', { class: 'quote' }, 'Custom quote needed') : r.amount != null ? h('strong', { style: 'color:var(--gold);font-size:16px' }, rupee(r.amount)) : '—',
+              r.breakdown && !isCustom ? h('div', { class: 'tag' }, r.breakdown) : null),
             h('td', {}, h('div', { class: 'msg' }, r.message || '—')),
             h('td', {}, h('span', { class: 'pill s-' + r.status }, r.status), h('div', { style: 'margin-top:6px' }, sel)),
             h('td', {}, h('button', { class: 'b sm danger', onclick: () => { if (confirm(`Delete enquiry from ${r.name}? This cannot be undone.`)) run(async () => { await api('/api/admin/bookings/' + r.id, { method: 'DELETE' }); rows = rows.filter(x => x !== r); draw(); }, 'Deleted'); } }, 'Delete')));
-        }) : h('tr', {}, h('td', { colspan: 7, style: 'text-align:center;color:var(--muted);padding:30px' }, 'No enquiries yet.')))));
+        }) : h('tr', {}, h('td', { colspan: 8, style: 'text-align:center;color:var(--muted);padding:30px' }, 'No enquiries match.')))));
     };
-    search.oninput = draw; filter.onchange = draw; draw();
+    search.oninput = draw; filter.onchange = draw; catF.onchange = draw; draw();
   }
 
   /* ---------- BANNERS ---------- */
@@ -145,7 +165,8 @@
           field('Entry price text', 'price', e.price, { ph: 'Starting @ ₹299' }),
           field('Entry price number (for Google)', 'priceValue', e.priceValue, { type: 'number' }))),
       h('div', { class: 'panel' }, h('h3', {}, 'Venue'),
-        h('div', { class: 'grid2' }, field('Venue', 'venue', e.venue), field('Google Maps search text', 'mapQuery', e.mapQuery))),
+        h('div', { class: 'grid2' }, field('Venue (short, used in cards)', 'venue', e.venue), field('Google Maps search text', 'mapQuery', e.mapQuery),
+          field('Venue name (location section)', 'venueName', e.venueName), field('Location / area', 'venueArea', e.venueArea))),
       h('div', { class: 'panel' }, h('h3', {}, 'Activities'),
         h('p', { class: 'hint' }, 'Name · icon · short line. Remove a row to hide that activity.'),
         h('div', { id: 'acts' }),
@@ -153,10 +174,20 @@
       h('button', { class: 'b gold', type: 'submit' }, 'Save event details'));
     main.append(form);
     e.activities.forEach(a => $('#acts').append(actRow(a)));
+    const pr = S.pricing;
+    const pf = h('form', { class: 'panel', style: 'margin-top:18px' }, h('h3', {}, 'Booking package prices (₹)'),
+      h('p', { class: 'hint' }, `Used by the live price calculator and checked again by the server. Family package is always exactly ${pr.familySize} members with at least 1 female.`),
+      h('div', { class: 'grid2' }, field('Individual / Group — per person', 'individual', pr.individual, { type: 'number' }),
+        field('Couple — per couple (1 male + 1 female)', 'couple', pr.couple, { type: 'number' }),
+        field(`Family — ${pr.familySize} members`, 'family', pr.family, { type: 'number' })),
+      h('button', { class: 'b gold', type: 'submit' }, 'Save prices'));
+    pf.onsubmit = (ev) => { ev.preventDefault(); const f = pf.elements;
+      run(async () => { const r = await api('/api/admin/settings/pricing', { method: 'PUT', body: { individual: f.individual.value, couple: f.couple.value, family: f.family.value } }); S.pricing = r.value; }, 'Prices saved — live on website'); };
+    main.append(pf);
     form.onsubmit = (ev) => {
       ev.preventDefault();
       const f = form.elements;
-      const body = {}; ['title', 'lineup', 'organiser', 'association', 'description', 'dateText', 'timeText', 'price', 'priceValue', 'venue', 'mapQuery'].forEach(k => body[k] = f[k].value);
+      const body = {}; ['title', 'lineup', 'organiser', 'association', 'description', 'dateText', 'timeText', 'price', 'priceValue', 'venue', 'mapQuery', 'venueName', 'venueArea'].forEach(k => body[k] = f[k].value);
       body.startISO = localToIso(f.startLocal.value) || e.startISO; body.endISO = localToIso(f.endLocal.value) || e.endISO;
       body.activities = [...document.querySelectorAll('.act-row')].map(r => ({ name: r.children[0].value, icon: r.children[1].value, text: r.children[2].value }));
       run(async () => { const r = await api('/api/admin/settings/event', { method: 'PUT', body }); S.event = r.value; }, 'Event details saved — live on website');
@@ -178,7 +209,7 @@
   function whatsapp() {
     const w = S.whatsapp;
     main.append(...head('WhatsApp & Contacts', 'Where booking messages are sent, and the contact numbers shown on the site.'));
-    const preview = h('div', { class: 'preview' });
+    const preview = h('div', { class: 'preview' }), preview2 = h('div', { class: 'preview' });
     const form = h('form', {},
       h('div', { class: 'panel' }, h('h3', {}, 'Booking WhatsApp number'),
         field('WhatsApp number with country code', 'bookingNumber', w.bookingNumber, { ph: '919296147869' }),
@@ -186,16 +217,24 @@
       h('div', { class: 'panel' }, h('h3', {}, 'Contact numbers shown on website'),
         field('One number per line', 'contacts', (w.contacts || []).join('\n'), { area: true, rows: 3 })),
       h('div', { class: 'panel' }, h('h3', {}, 'Booking message template'),
-        h('p', { class: 'hint' }, 'Placeholders: {name} {mobile} {participants} {message} {ref} {event}. *text* shows bold in WhatsApp.'),
+        h('p', { class: 'hint' }, 'Placeholders: {name} {mobile} {category} {males} {females} {participants} {breakdown} {total} {message} {ref} {event}. *text* shows bold in WhatsApp.'),
         field('Template', 'template', w.template, { area: true, rows: 8 }),
         h('div', { class: 'tag', style: 'margin-bottom:6px' }, 'Preview'), preview),
+      h('div', { class: 'panel' }, h('h3', {}, 'Custom family price request template (families above 5 members)'),
+        h('p', { class: 'hint' }, 'Same placeholders. {participants} is the total family members.'),
+        field('Template', 'customTemplate', w.customTemplate, { area: true, rows: 7 }),
+        h('div', { class: 'tag', style: 'margin-bottom:6px' }, 'Preview'), preview2),
       h('button', { class: 'b gold', type: 'submit' }, 'Save WhatsApp settings'));
     main.append(form);
-    const upd = () => preview.textContent = form.elements.template.value.replace(/\{(\w+)\}/g, (m, k) => ({ name: 'Rahul Kumar', mobile: '9876543210', participants: '4', message: 'Couple entry', ref: 'NY27-AB12CD', event: S.event.title })[k] ?? m);
-    form.elements.template.oninput = upd; upd();
+    const fill = (t, v) => t.replace(/\{(\w+)\}/g, (m, k) => v[k] ?? m);
+    const upd = () => {
+      preview.textContent = fill(form.elements.template.value, { name: 'Rahul Kumar', mobile: '9876543210', category: 'Individual / Group Entry – Only Boys Group', males: '3', females: '0', participants: '3', breakdown: '3 people × ₹299 = ₹897', total: '₹897', message: '-', ref: 'NY27-AB12CD', event: S.event.title });
+      preview2.textContent = fill(form.elements.customTemplate.value, { name: 'Sunita Devi', mobile: '9876543210', category: 'Custom Family Booking (more than 5 members)', males: '3', females: '4', participants: '7', breakdown: 'Custom family price: quotation on WhatsApp', total: 'To be quoted by organiser', message: '-', ref: 'NY27-CD34EF', event: S.event.title });
+    };
+    form.elements.template.oninput = upd; form.elements.customTemplate.oninput = upd; upd();
     form.onsubmit = (ev) => {
       ev.preventDefault(); const f = form.elements;
-      run(async () => { const r = await api('/api/admin/settings/whatsapp', { method: 'PUT', body: { bookingNumber: f.bookingNumber.value, contacts: f.contacts.value.split(/\n|,/).map(s => s.trim()).filter(Boolean), template: f.template.value } }); S.whatsapp = r.value; f.bookingNumber.value = r.value.bookingNumber; }, 'WhatsApp settings saved');
+      run(async () => { const r = await api('/api/admin/settings/whatsapp', { method: 'PUT', body: { bookingNumber: f.bookingNumber.value, contacts: f.contacts.value.split(/\n|,/).map(s => s.trim()).filter(Boolean), template: f.template.value, customTemplate: f.customTemplate.value } }); S.whatsapp = r.value; f.bookingNumber.value = r.value.bookingNumber; }, 'WhatsApp settings saved');
     };
   }
 

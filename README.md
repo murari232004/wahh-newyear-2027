@@ -8,6 +8,33 @@ A full website with a public booking page, a WhatsApp booking flow, a database a
 
 ---
 
+## Updating a site that is already live (v2 smart booking update)
+Your bookings, admin login, banners, logos and Render settings are all kept. The database gets new columns automatically, and no old records are deleted.
+
+1. Open your `wahh-newyear-2027` repository on GitHub.
+2. Click **Add file → Upload files**.
+3. Unzip the new ZIP. Drag **everything inside the folder** into the upload area (`src`, `public`, `seed`, `package.json`, `render.yaml`, and the rest). GitHub replaces the old files.
+4. Click **Commit changes**. Render redeploys automatically in 2–4 minutes. The website link stays the same.
+5. Open your site, press refresh, and check the new booking section. Then open `/admin` and check Bookings.
+
+> Bookings made before the update show as **"General (old form)"** in the admin panel.
+
+## Booking categories and price rules
+| Category | Price | Rules |
+|---|---|---|
+| Individual – Single Boy | ₹299 per person | Exactly 1 boy |
+| Individual – Single Girl | ₹299 per person | Exactly 1 girl |
+| Individual – Only Boys Group | ₹299 per person | 2–50 boys. Only the number of people is asked |
+| Individual – Only Girls Group | ₹299 per person | 2–50 girls. Only the number of people is asked |
+| Couple | ₹499 per couple | Only the number of couples is asked. Each couple is 1 male + 1 female |
+| Family | ₹999 for 5 members | Exactly 5 members, with at least 1 female. All-male groups are rejected with a clear message |
+| Family, more than 5 members | Custom quote | No fixed price. Sends a "Custom Family Price Request" on WhatsApp so you can quote a price |
+
+- **No mixing:** boys and girls can't be mixed in an Individual / Group booking. The server rejects any attempt.
+- **Same rules everywhere:** the live price calculator and the server use the same rules file (`src/pricing.js`). The server always recalculates the price, so a wrong price can't be submitted.
+- **Changing prices:** go to Admin → Event Details → **Booking package prices**.
+- **Status stays manual:** every booking is saved as **Pending**. Opening WhatsApp never marks a booking as confirmed.
+
 ## Put it online (free, about 10 minutes)
 
 You need two free accounts: **GitHub** (it stores the code) and **Render** (it runs the website).

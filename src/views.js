@@ -9,7 +9,7 @@ const normaliseWaNumber = (n) => {
 };
 
 const buildWhatsAppText = (tpl, vals) =>
-  String(tpl || '').replace(/\{(name|mobile|participants|message|ref|event)\}/g, (_, k) => String(vals[k] ?? ''));
+  String(tpl || '').replace(/\{(name|mobile|participants|message|ref|event|category|males|females|breakdown|total)\}/g, (_, k) => String(vals[k] ?? ''));
 
 const ICON_PATHS = {
   calendar: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
@@ -33,18 +33,23 @@ const ICON_PATHS = {
   instagram: '<rect x="2" y="2" width="20" height="20" rx="5"/><circle cx="12" cy="12" r="4"/><path d="M17.5 6.5h.01"/>',
   facebook: '<path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3Z"/>',
   youtube: '<path d="M2.5 17a24 24 0 0 1 0-10 2 2 0 0 1 1.4-1.4 49.6 49.6 0 0 1 16.2 0A2 2 0 0 1 21.5 7a24 24 0 0 1 0 10 2 2 0 0 1-1.4 1.4 49.6 49.6 0 0 1-16.2 0A2 2 0 0 1 2.5 17"/><path d="m10 15 5-3-5-3Z"/>',
+  heart: '<path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7Z"/>',
+  family: '<circle cx="7" cy="5" r="2.2"/><circle cx="17" cy="5" r="2.2"/><circle cx="12" cy="11" r="1.8"/><path d="M4 21v-6l-1-4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2l-1 4v6M14 21v-6l-1-4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2l-1 4v6M10.5 21v-4h3v4"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
   arrowL: '<path d="m15 18-6-6 6-6"/>',
   arrowR: '<path d="m9 18 6-6-6-6"/>',
 };
 const icon = (name, cls = 'ico') =>
   `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_PATHS[name] || ICON_PATHS.star}</svg>`;
 
-function renderHome({ site, event, whatsapp, banners, sponsors }, origin) {
+function renderHome({ site, event, whatsapp, pricing, banners, sponsors }, origin) {
+  const inr = (n) => '₹' + Number(n).toLocaleString('en-IN');
   const ogImage = banners[0] ? `${origin}/img/${banners[0].image_id}` : '';
   const contacts = (whatsapp.contacts || []).filter(Boolean);
   const sponsorList = sponsors.filter(s => s.kind !== 'partner');
   const partnerList = sponsors.filter(s => s.kind === 'partner');
   const mapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(event.mapQuery || event.venue)}`;
+  const dirUrl = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(event.mapQuery || event.venue)}`;
   const mapEmbed = `https://maps.google.com/maps?q=${encodeURIComponent(event.mapQuery || event.venue)}&output=embed`;
 
   const jsonLd = {
@@ -94,7 +99,7 @@ ${banners[0] ? `<link rel="preload" as="image" href="/img/${esc(banners[0].image
 <header class="nav" id="top">
   <a class="brand" href="#top">${site.logoImageId ? `<img src="/img/${esc(site.logoImageId)}" alt="${esc(site.brandName)}">` : ''}<span>${esc(site.brandName)}</span></a>
   <nav class="nav-links" aria-label="Main">
-    <a href="#book">Book</a><a href="#details">Event</a><a href="#vibes">Activities</a><a href="#sponsors">Sponsors</a><a href="#venue">Venue</a>
+    <a href="#highlights">Highlights</a><a href="#book">Book</a><a href="#details">Event</a><a href="#venue">Venue</a><a href="#sponsors">Sponsors</a><a href="#contact">Contact</a>
   </nav>
   <a class="btn btn-gold btn-sm" href="#book">Book Entry</a>
 </header>
@@ -113,7 +118,7 @@ ${banners[0] ? `<link rel="preload" as="image" href="/img/${esc(banners[0].image
 <section class="cta-strip">
   <div class="wrap cta-inner">
     <div class="cta-text">
-      <h1 class="cta-title"><span class="script">New Year</span> <span class="gold-text">${esc(event.title.replace(/^NEW YEAR\s*/i, '') || event.title)}</span></h1>
+      <p class="cta-title"><span class="script">New Year</span> <span class="gold-text">${esc(event.title.replace(/^NEW YEAR\s*/i, '') || event.title)}</span></p>
       <p class="cta-meta">${icon('calendar')} ${esc(event.dateText)} <span class="sep">•</span> ${icon('clock')} ${esc(event.timeText)} <span class="sep">•</span> ${icon('ticket')} ${esc(event.price)}</p>
     </div>
     <div class="countdown" id="countdown" data-start="${esc(event.startISO)}" aria-live="polite">
@@ -123,74 +128,201 @@ ${banners[0] ? `<link rel="preload" as="image" href="/img/${esc(banners[0].image
   </div>
 </section>
 
-<section class="section book" id="book">
-  <div class="wrap book-grid">
-    <div class="book-copy reveal">
-      <p class="eyebrow">Limited entries</p>
-      <h2 class="h2 gold-text">BOOK YOUR ENTRY NOW</h2>
-      <p class="lead">Be Part of the Biggest New Year Celebration!</p>
-      <ul class="how">
-        <li><b>1</b><span>Fill in your details</span></li>
-        <li><b>2</b><span>WhatsApp opens with your booking message ready</span></li>
-        <li><b>3</b><span>Tap <strong>Send</strong>. The organisers will reply to confirm your entry &amp; payment</span></li>
-      </ul>
-      <div class="price-pill">${icon('ticket')} Entry ${esc(event.price)}</div>
+<section class="section intro" id="about">
+  <div class="wrap narrow-wrap center">
+    <p class="eyebrow">${esc(event.organiser)} <span class="muted-x">in association with</span> ${esc(event.association)} <span class="muted-x">presents</span></p>
+    <h1 class="h1"><span class="script">New Year</span> <span class="gold-text">${esc(event.title.replace(/^NEW YEAR\s*/i, '') || event.title)}</span></h1>
+    ${event.description ? `<p class="lead">${esc(event.description)}</p>` : ''}
+    ${event.lineup ? `<p class="lineup">${icon('music')} Featuring <strong>${esc(event.lineup)}</strong></p>` : ''}
+    <div class="intro-chips">
+      <span>${icon('calendar')} ${esc(event.dateText)}</span>
+      <span>${icon('clock')} ${esc(event.timeText)}</span>
+      <span>${icon('pin')} ${esc(event.venue)}</span>
     </div>
-    <form class="card form reveal" id="bookingForm" novalidate>
-      <div class="field">
-        <label for="f-name">Full Name <em>*</em></label>
-        <input id="f-name" name="name" autocomplete="name" required minlength="2" maxlength="80" placeholder="e.g. Rahul Kumar">
-        <small class="err" data-for="name"></small>
-      </div>
-      <div class="field">
-        <label for="f-mobile">Mobile Number <em>*</em></label>
-        <div class="phone"><span>+91</span><input id="f-mobile" name="mobile" type="tel" inputmode="numeric" autocomplete="tel-national" required maxlength="14" placeholder="10-digit mobile number"></div>
-        <small class="err" data-for="mobile"></small>
-      </div>
-      <div class="field">
-        <label for="f-people">Number of Participants <em>*</em></label>
-        <div class="stepper">
-          <button type="button" data-step="-1" aria-label="Fewer participants">−</button>
-          <input id="f-people" name="participants" type="number" inputmode="numeric" min="1" max="50" value="1" required>
-          <button type="button" data-step="1" aria-label="More participants">+</button>
+  </div>
+</section>
+
+<section class="section vibes" id="highlights">
+  <div class="wrap">
+    <p class="eyebrow center">Party highlights</p>
+    <h2 class="h2 center gold-text">WHAT'S WAITING FOR YOU?</h2>
+    <div class="acts">
+      ${(event.activities || []).map(a => `<article class="act reveal"><div class="act-ico">${icon(a.icon, 'ico big')}</div><h3>${esc(a.name)}</h3>${a.text ? `<p>${esc(a.text)}</p>` : ''}</article>`).join('')}
+    </div>
+  </div>
+</section>
+
+<section class="section book" id="book">
+  <div class="wrap">
+    <p class="eyebrow center">Smart booking · Limited entries</p>
+    <h2 class="h2 center gold-text">BOOK YOUR ENTRY NOW</h2>
+    <p class="lead center">Be Part of the Biggest New Year Celebration!</p>
+    <div class="center"><div class="price-pill">${icon('ticket')} Entry ${esc(event.price)}</div></div>
+    <p class="step-title"><b>1</b> Choose your booking category</p>
+    <div class="cats" role="radiogroup" aria-label="Booking category">
+      <button type="button" class="cat reveal" role="radio" aria-checked="false" data-cat="individual">
+        <span class="cat-ico">${icon('users', 'ico big')}</span>
+        <span class="cat-name">Individual / Group Entry</span>
+        <span class="cat-price"><b>${inr(pricing.individual)}</b> per person</span>
+        <span class="cat-list">
+          <span>Single Boy <i>${inr(pricing.individual)} / person</i></span>
+          <span>Single Girl <i>${inr(pricing.individual)} / person</i></span>
+          <span>Only Boys Group (min. 2) <i>${inr(pricing.individual)} / person</i></span>
+          <span>Only Girls Group (min. 2) <i>${inr(pricing.individual)} / person</i></span>
+          <span class="note">Boys and girls cannot be mixed in one booking.</span>
+        </span>
+        <span class="cat-cta">Select</span>
+      </button>
+      <button type="button" class="cat cat-feat reveal" role="radio" aria-checked="false" data-cat="couple">
+        <span class="cat-badge">Couples</span>
+        <span class="cat-ico">${icon('heart', 'ico big')}</span>
+        <span class="cat-name">Couple Entry</span>
+        <span class="cat-price"><b>${inr(pricing.couple)}</b> per couple</span>
+        <span class="cat-list">
+          <span>1 Couple = 1 Male + 1 Female <i>2 people</i></span>
+          <span>1 Couple <i>${inr(pricing.couple)}</i></span>
+          <span>2 Couples <i>${inr(pricing.couple * 2)}</i></span>
+          <span class="note">Not for 2 males or 2 females. Please use Individual / Group Entry.</span>
+        </span>
+        <span class="cat-cta">Select</span>
+      </button>
+      <button type="button" class="cat reveal" role="radio" aria-checked="false" data-cat="family">
+        <span class="cat-ico">${icon('family', 'ico big')}</span>
+        <span class="cat-name">Family Entry</span>
+        <span class="cat-price"><b>${inr(pricing.family)}</b> for ${esc(pricing.familySize)} members</span>
+        <span class="cat-list">
+          <span>Exactly ${esc(pricing.familySize)} members <i>${inr(pricing.family)}</i></span>
+          <span>At least 1 female member <i>required</i></span>
+          <span>More than ${esc(pricing.familySize)} members <i>custom price</i></span>
+          <span class="note">Bigger families: request a custom price on WhatsApp.</span>
+        </span>
+        <span class="cat-cta">Select</span>
+      </button>
+    </div>
+
+    <form class="book-panel" id="bookingForm" novalidate hidden data-prices="${esc(JSON.stringify(pricing))}">
+      <div class="card form">
+        <p class="step-title"><b>2</b> Participants <button type="button" class="chip" id="changeCat">Change category</button></p>
+        <div class="sel-cat" id="selCat"></div>
+
+        <div class="ind-mode" role="radiogroup" aria-label="Booking option">
+          <p class="opt-head">Individual / Group · ${inr(pricing.individual)} per person</p>
+          <label><input type="radio" name="opt" value="single_boy"><span><b>Single Boy</b><small>${inr(pricing.individual)} per person · 1 boy</small></span></label>
+          <label><input type="radio" name="opt" value="single_girl"><span><b>Single Girl</b><small>${inr(pricing.individual)} per person · 1 girl</small></span></label>
+          <label><input type="radio" name="opt" value="boys_group"><span><b>Only Boys Group</b><small>${inr(pricing.individual)} per person · minimum 2 boys</small></span></label>
+          <label><input type="radio" name="opt" value="girls_group"><span><b>Only Girls Group</b><small>${inr(pricing.individual)} per person · minimum 2 girls</small></span></label>
+          <p class="opt-head">Couple &amp; Family</p>
+          <label class="opt-couple"><input type="radio" name="opt" value="couple"><span><b>Couple Entry</b><small>${inr(pricing.couple)} per couple · 1 boy + 1 girl</small></span></label>
+          <label class="opt-family"><input type="radio" name="opt" value="family"><span><b>Family Entry</b><small>${inr(pricing.family)} for ${esc(pricing.familySize)} members · min. 1 female</small></span></label>
         </div>
-        <small class="err" data-for="participants"></small>
+        <small class="err ind-err" data-for="category"></small>
+
+        <div class="fam-mode" data-base="family" role="radiogroup" aria-label="Family size">
+          <label><input type="radio" name="famMode" value="family" checked> Exactly ${esc(pricing.familySize)} members · ${inr(pricing.family)}</label>
+          <label><input type="radio" name="famMode" value="family_custom"> More than ${esc(pricing.familySize)} members · Custom price</label>
+        </div>
+
+        <div class="counts">
+          <div class="field" data-only="single_boy single_girl">
+            <label>Number of Participants</label>
+            <p class="fixed-count" id="singleCount">1 person</p>
+          </div>
+          <div class="field" data-only="boys_group girls_group">
+            <label for="f-participants"><span id="grpLbl">Number of Participants</span> <em>*</em></label>
+            <div class="stepper"><button type="button" data-step="-1" aria-label="Fewer people">−</button><input id="f-participants" name="participants" type="number" inputmode="numeric" min="2" max="50" value="2"><button type="button" data-step="1" aria-label="More people">+</button></div>
+            <small class="err" data-for="participants"></small>
+          </div>
+          <div class="field" data-only="family_custom">
+            <label for="f-members">Total Family Members <em>*</em></label>
+            <div class="stepper"><button type="button" data-step="-1" aria-label="Fewer">−</button><input id="f-members" name="members" type="number" inputmode="numeric" min="6" max="50" value="6"><button type="button" data-step="1" aria-label="More">+</button></div>
+            <small class="err" data-for="members"></small>
+          </div>
+          <div class="field" data-only="couple">
+            <label for="f-couples">Number of Couples <em>*</em></label>
+            <div class="stepper"><button type="button" data-step="-1" aria-label="Fewer couples">−</button><input id="f-couples" name="couples" type="number" inputmode="numeric" min="1" max="25" value="1"><button type="button" data-step="1" aria-label="More couples">+</button></div>
+            <small class="hint" id="coupleHint"></small>
+            <small class="err" data-for="couples"></small>
+          </div>
+          <div class="field" data-only="family family_custom">
+            <label for="f-males">Male Members <em>*</em></label>
+            <div class="stepper"><button type="button" data-step="-1" aria-label="Fewer males">−</button><input id="f-males" name="males" type="number" inputmode="numeric" min="0" max="50" value="0"><button type="button" data-step="1" aria-label="More males">+</button></div>
+            <small class="err" data-for="males"></small>
+          </div>
+          <div class="field" data-only="family family_custom">
+            <label for="f-females">Female Members <em>*</em></label>
+            <div class="stepper"><button type="button" data-step="-1" aria-label="Fewer females">−</button><input id="f-females" name="females" type="number" inputmode="numeric" min="0" max="50" value="0"><button type="button" data-step="1" aria-label="More females">+</button></div>
+            <small class="err" data-for="females"></small>
+          </div>
+        </div>
+
+        <p class="step-title"><b>3</b> Your details</p>
+        <div class="field">
+          <label for="f-name">Full Name <em>*</em></label>
+          <input id="f-name" name="name" autocomplete="name" required minlength="2" maxlength="80" placeholder="e.g. Rahul Kumar">
+          <small class="err" data-for="name"></small>
+        </div>
+        <div class="field">
+          <label for="f-mobile">Mobile Number <em>*</em></label>
+          <div class="phone"><span>+91</span><input id="f-mobile" name="mobile" type="tel" inputmode="numeric" autocomplete="tel-national" required maxlength="14" placeholder="10-digit mobile number"></div>
+          <small class="err" data-for="mobile"></small>
+        </div>
+        <div class="field">
+          <label for="f-msg">Additional Message <span class="opt">(optional)</span></label>
+          <textarea id="f-msg" name="message" rows="3" maxlength="500" placeholder="Any questions or special requests…"></textarea>
+        </div>
+        <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
       </div>
-      <div class="field">
-        <label for="f-msg">Additional Message <span class="opt">(optional)</span></label>
-        <textarea id="f-msg" name="message" rows="3" maxlength="500" placeholder="Couple entry, group booking, any questions…"></textarea>
-      </div>
-      <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
-      <button class="btn btn-gold btn-block btn-lg" type="submit" id="bookBtn">${icon('whatsapp')} BOOK NOW ON WHATSAPP</button>
-      <p class="fine">Your booking is <strong>not confirmed</strong> until you send the WhatsApp message and the organisers confirm it.</p>
-      <div class="form-msg" id="formMsg" role="status" aria-live="polite" hidden></div>
+
+      <aside class="card summary" aria-live="polite">
+        <p class="sum-head">Booking Summary</p>
+        <dl class="sum-rows">
+          <div><dt>Booking Category</dt><dd id="sCat">–</dd></div>
+          <div><dt>Boys / Male</dt><dd id="sM">0</dd></div>
+          <div><dt>Girls / Female</dt><dd id="sF">0</dd></div>
+          <div><dt>Total Participants</dt><dd id="sT">0</dd></div>
+          <div class="sum-break"><dt>Price Breakdown</dt><dd id="sB">–</dd></div>
+        </dl>
+        <div class="sum-total"><span>Final Total Amount</span><b id="sTotal">₹0</b></div>
+        <p class="sum-err" id="sErr" role="alert"></p>
+        <button class="btn btn-gold btn-block btn-lg" type="submit" id="bookBtn">${icon('whatsapp')} <span id="bookBtnText">CONFIRM YOUR BOOKING ON WHATSAPP</span></button>
+        <p class="fine">Your booking is <strong>not confirmed</strong> until you send the WhatsApp message and the organisers confirm it.</p>
+        <div class="form-msg" id="formMsg" role="status" aria-live="polite" hidden></div>
+      </aside>
     </form>
   </div>
 </section>
 
 <section class="section" id="details">
   <div class="wrap">
-    <p class="eyebrow center">${esc(event.organiser)} × ${esc(event.association)}</p>
-    <h2 class="h2 center gold-text">EVENT DETAILS</h2>
-    ${event.description ? `<p class="lead center narrow">${esc(event.description)}</p>` : ''}
+    <p class="eyebrow center">Save the date</p>
+    <h2 class="h2 center gold-text">EVENT DATE, TIME &amp; VENUE</h2>
     <div class="cards">
-      <article class="card info reveal">${icon('crown', 'ico big')}<h3>Organiser</h3><p>${esc(event.organiser)}</p><small>In association with ${esc(event.association)}</small></article>
       <article class="card info reveal">${icon('calendar', 'ico big')}<h3>Date</h3><p>${esc(event.dateText)}</p></article>
       <article class="card info reveal">${icon('clock', 'ico big')}<h3>Time</h3><p>${esc(event.timeText)}</p></article>
-      <article class="card info reveal">${icon('pin', 'ico big')}<h3>Venue</h3><p>${esc(event.venue)}</p><a class="link" href="${esc(mapUrl)}" target="_blank" rel="noopener">Get directions →</a></article>
+      <article class="card info reveal">${icon('pin', 'ico big')}<h3>Venue</h3><p>${esc(event.venue)}</p><a class="link" href="#venue">See location →</a></article>
       <article class="card info reveal hl">${icon('ticket', 'ico big')}<h3>Entry</h3><p class="price">${esc(event.price)}</p><a class="link" href="#book">Book now →</a></article>
-      <article class="card info reveal">${icon('phone', 'ico big')}<h3>Contact</h3>${contacts.map(c => `<p><a href="tel:${esc(c.replace(/[^\d+]/g, ''))}">${esc(c)}</a></p>`).join('')}</article>
-      ${event.lineup ? `<article class="card info reveal">${icon('music', 'ico big')}<h3>Featuring</h3><p>${esc(event.lineup)}</p></article>` : ''}
+      <article class="card info reveal">${icon('crown', 'ico big')}<h3>Organiser</h3><p>${esc(event.organiser)}</p><small>In association with ${esc(event.association)}</small></article>
     </div>
   </div>
 </section>
 
-<section class="section vibes" id="vibes">
-  <div class="wrap">
-    <h2 class="h2 center gold-text">WHAT'S ON THE NIGHT</h2>
-    <div class="acts">
-      ${(event.activities || []).map(a => `<article class="act reveal"><div class="act-ico">${icon(a.icon, 'ico big')}</div><h3>${esc(a.name)}</h3>${a.text ? `<p>${esc(a.text)}</p>` : ''}</article>`).join('')}
+<section class="section" id="venue">
+  <div class="wrap venue-grid">
+    <div class="card venue-card reveal">
+      <p class="eyebrow">Location</p>
+      <h2 class="h2 gold-text">THE VENUE</h2>
+      <dl class="venue-dl">
+        <div><dt>${icon('crown')} Venue</dt><dd>${esc(event.venueName || event.venue)}</dd></div>
+        <div><dt>${icon('pin')} Location</dt><dd>${esc(event.venueArea || '')}</dd></div>
+        <div><dt>${icon('calendar')} Date</dt><dd>${esc(event.dateText)}</dd></div>
+        <div><dt>${icon('clock')} Time</dt><dd>${esc(event.timeText)}</dd></div>
+      </dl>
+      <div class="venue-actions">
+        <a class="btn btn-gold" href="${esc(dirUrl)}" target="_blank" rel="noopener">${icon('pin')} Get Directions</a>
+        <a class="btn btn-outline" href="${esc(mapUrl)}" target="_blank" rel="noopener">Open in Google Maps</a>
+      </div>
     </div>
+    <div class="map reveal"><iframe title="Venue map: ${esc(event.venueName || event.venue)}" src="${esc(mapEmbed)}" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe></div>
   </div>
 </section>
 
@@ -205,20 +337,16 @@ ${sponsors.length ? `
   </div>
 </section>` : ''}
 
-<section class="section" id="venue">
-  <div class="wrap venue-grid">
-    <div class="reveal">
-      <h2 class="h2 gold-text">THE VENUE</h2>
-      <p class="lead">${esc(event.venue)}</p>
-      <p class="muted">${esc(event.dateText)} · ${esc(event.timeText)}</p>
-      <div class="venue-actions">
-        <a class="btn btn-outline" href="${esc(mapUrl)}" target="_blank" rel="noopener">${icon('pin')} Open in Google Maps</a>
-        ${contacts[0] ? `<a class="btn btn-outline" href="tel:${esc(contacts[0].replace(/[^\d+]/g, ''))}">${icon('phone')} Call ${esc(contacts[0])}</a>` : ''}
-      </div>
+${contacts.length ? `
+<section class="section contact" id="contact">
+  <div class="wrap">
+    <h2 class="h2 center gold-text">CONTACT US</h2>
+    <p class="lead center">Questions about entry, groups or families? Call or WhatsApp us.</p>
+    <div class="contact-row">
+      ${contacts.map(c => { const d = c.replace(/\D/g, ''); return `<div class="card contact-card reveal">${icon('phone', 'ico big')}<p class="num">${esc(c)}</p><div class="row-btns"><a class="btn btn-outline btn-sm" href="tel:${esc(d)}">Call</a><a class="btn btn-outline btn-sm" href="https://wa.me/${esc(normaliseWaNumber(d))}" target="_blank" rel="noopener">WhatsApp</a></div></div>`; }).join('')}
     </div>
-    <div class="map reveal"><iframe title="Venue map" src="${esc(mapEmbed)}" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe></div>
   </div>
-</section>
+</section>` : ''}
 </main>
 
 <footer class="footer">
@@ -230,12 +358,14 @@ ${sponsors.length ? `
     <div class="foot-right">
       ${socials.length ? `<div class="socials">${socials.map(([k, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener" aria-label="${esc(k)}">${icon(k)}</a>`).join('')}</div>` : ''}
       ${contacts.length ? `<p class="muted">Contact: ${contacts.map(c => `<a href="tel:${esc(c.replace(/[^\d+]/g, ''))}">${esc(c)}</a>`).join(', ')}</p>` : ''}
+      <p class="muted">${esc(event.venueName || event.venue)}${event.venueArea ? ', ' + esc(event.venueArea) : ''}</p>
       <p class="muted small">© ${new Date().getFullYear()} ${esc(event.organiser)}. All rights reserved.</p>
     </div>
   </div>
 </footer>
 
 <a class="sticky-book btn btn-gold" href="#book">${icon('ticket')} BOOK YOUR ENTRY · ${esc(event.price.replace(/^starting\s*/i, ''))}</a>
+<script src="/js/pricing.js" defer></script>
 <script src="/js/site.js" defer></script>
 </body>
 </html>`;

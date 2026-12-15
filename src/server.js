@@ -9,6 +9,7 @@ const { rateLimit } = require('express-rate-limit');
 const { createDb } = require('./db');
 const store = require('./store');
 const { renderHome, buildWhatsAppText, normaliseWaNumber } = require('./views');
+const pricing = require('./pricing');
 
 const PORT = process.env.PORT || 3000;
 const PROD = process.env.NODE_ENV === 'production';
@@ -79,10 +80,10 @@ const STATUSES = ['Pending', 'Contacted', 'Confirmed', 'Cancelled'];
 
   // ---------- public ----------
   const publicData = async () => {
-    const [site, event, whatsapp] = await Promise.all(['site', 'event', 'whatsapp'].map(k => store.getSetting(db, k)));
+    const [site, event, whatsapp, prices] = await Promise.all(['site', 'event', 'whatsapp', 'pricing'].map(k => store.getSetting(db, k)));
     const banners = await db.all('SELECT id, image_id, title FROM banners WHERE enabled = 1 ORDER BY sort_order, created_at');
     const sponsors = await db.all('SELECT id, name, kind, image_id FROM sponsors ORDER BY sort_order, created_at');
-    return { site, event, whatsapp, banners, sponsors };
+    return { site, event, whatsapp, pricing: prices, banners, sponsors };
   };
 
   app.get('/', wrap(async (req, res) => {
@@ -101,6 +102,7 @@ const STATUSES = ['Pending', 'Contacted', 'Confirmed', 'Cancelled'];
 
   app.get('/robots.txt', (req, res) => res.type('text').send(`User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\nSitemap: ${req.protocol}://${req.get('host')}/sitemap.xml\n`));
   app.get('/sitemap.xml', (req, res) => res.type('xml').send(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${req.protocol}://${req.get('host')}/</loc><changefreq>daily</changefreq></url></urlset>`));
+  app.get('/js/pricing.js', (req, res) => { res.set('Cache-Control', 'no-cache'); res.type('js').sendFile(path.join(__dirname, 'pricing.js')); });
   app.get('/healthz', (req, res) => res.send('ok'));
 
   const bookingLimiter = rateLimit({ windowMs: 10 * 60 * 1000, limit: 60, standardHeaders: true, legacyHeaders: false, message: { error: 'Too many requests. Please try again in a few minutes.' } });
@@ -109,24 +111,32 @@ const STATUSES = ['Pending', 'Contacted', 'Confirmed', 'Cancelled'];
     const b = req.body || {};
     const name = String(b.name || '').replace(/\s+/g, ' ').trim();
     const mobileRaw = String(b.mobile || '').replace(/[\s-]/g, '');
-    const participants = Number(b.participants);
     const message = String(b.message || '').trim().slice(0, 500);
     const errors = {};
     if (name.length < 2 || name.length > 80 || !/^[\p{L}\p{M} .'-]+$/u.test(name)) errors.name = 'Please enter your full name (letters only).';
     const m = mobileRaw.match(/^(?:\+?91|0)?([6-9]\d{9})$/);
     if (!m) errors.mobile = 'Please enter a valid 10-digit Indian mobile number.';
-    if (!Number.isInteger(participants) || participants < 1 || participants > 50) errors.participants = 'Participants must be between 1 and 50.';
     if (b.website) errors.form = 'Invalid submission.'; // honeypot
+    // Price is always recalculated on the server; anything the browser sends as a price is ignored.
+    const prices = await store.getSetting(db, 'pricing');
+    const calc = pricing.calculate({ category: b.category, participants: b.participants, males: b.males, females: b.females, couples: b.couples, members: b.members }, prices);
+    Object.assign(errors, calc.errors);
     if (Object.keys(errors).length) return res.status(400).json({ errors });
 
     const id = store.uid();
     const ref = 'NY27-' + id.slice(0, 6).toUpperCase();
-    await db.run('INSERT INTO bookings (id, name, mobile, participants, message, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      [id, name, m[1], participants, message, 'Pending', store.now()]);
+    await db.run(`INSERT INTO bookings (id, name, mobile, participants, message, status, created_at, category, males, females, couples, amount, breakdown, ref)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [id, name, m[1], calc.participants, message, 'Pending', store.now(), calc.category, calc.males, calc.females, calc.couples, calc.amount, calc.breakdown, ref]);
     const [whatsapp, event] = await Promise.all([store.getSetting(db, 'whatsapp'), store.getSetting(db, 'event')]);
-    const text = buildWhatsAppText(whatsapp.template, { name, mobile: m[1], participants, message: message || '-', ref, event: event.title });
+    const tpl = calc.custom ? whatsapp.customTemplate : whatsapp.template;
+    const text = buildWhatsAppText(tpl, {
+      name, mobile: m[1], message: message || '-', ref, event: event.title, category: calc.label,
+      males: calc.males, females: calc.females, participants: calc.participants, breakdown: calc.breakdown,
+      total: calc.custom ? 'To be quoted by organiser' : pricing.inr(calc.amount),
+    });
     const number = normaliseWaNumber(whatsapp.bookingNumber);
-    res.json({ ok: true, ref, waUrl: `https://wa.me/${number}?text=${encodeURIComponent(text)}` });
+    res.json({ ok: true, ref, custom: calc.custom, amount: calc.amount, waUrl: `https://wa.me/${number}?text=${encodeURIComponent(text)}` });
   }));
 
   // ---------- admin ----------
@@ -165,6 +175,7 @@ const STATUSES = ['Pending', 'Contacted', 'Confirmed', 'Cancelled'];
         ...cur,
         title: clean(b.title, 120), organiser: clean(b.organiser, 120), association: clean(b.association, 120), lineup: clean(b.lineup, 160),
         dateText: clean(b.dateText, 80), timeText: clean(b.timeText, 80), venue: clean(b.venue, 200), mapQuery: clean(b.mapQuery, 200),
+        venueName: clean(b.venueName ?? cur.venueName, 120), venueArea: clean(b.venueArea ?? cur.venueArea, 120),
         price: clean(b.price, 80), priceValue: Number(b.priceValue) || 0, description: clean(b.description, 1500),
         startISO: clean(b.startISO, 40), endISO: clean(b.endISO, 40),
         activities: (Array.isArray(b.activities) ? b.activities : []).slice(0, 12)
@@ -174,8 +185,12 @@ const STATUSES = ['Pending', 'Contacted', 'Confirmed', 'Cancelled'];
     } else if (key === 'whatsapp') {
       const num = normaliseWaNumber(b.bookingNumber);
       if (!/^\d{11,15}$/.test(num)) return res.status(400).json({ error: 'Enter a valid WhatsApp number with country code, e.g. 919296147869' });
-      next = { ...cur, bookingNumber: num, template: clean(b.template, 2000) || cur.template,
+      next = { ...cur, bookingNumber: num, template: clean(b.template, 2000) || cur.template, customTemplate: clean(b.customTemplate ?? cur.customTemplate, 2000) || cur.customTemplate,
         contacts: (Array.isArray(b.contacts) ? b.contacts : []).map(c => clean(c, 20)).filter(Boolean).slice(0, 6) };
+    } else if (key === 'pricing') {
+      const n = (v) => Math.round(Number(v));
+      next = { ...cur, individual: n(b.individual), couple: n(b.couple), family: n(b.family) };
+      if (['individual', 'couple', 'family'].some(k => !Number.isFinite(next[k]) || next[k] < 1 || next[k] > 100000)) return res.status(400).json({ error: 'Enter valid prices in rupees' });
     } else if (key === 'site') {
       const s = b.socials || {};
       const url = (u) => { u = clean(u, 300); return /^https:\/\//i.test(u) ? u : ''; };
@@ -280,8 +295,11 @@ const STATUSES = ['Pending', 'Contacted', 'Confirmed', 'Cancelled'];
   api.get('/bookings.csv', wrap(async (req, res) => {
     const rows = await db.all('SELECT * FROM bookings ORDER BY created_at DESC');
     const esc = (v) => { v = String(v ?? ''); if (/^[=+\-@]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; };
-    const csv = ['Date,Name,Mobile,Participants,Message,Status', ...rows.map(r =>
-      [new Date(r.created_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }), r.name, r.mobile, r.participants, r.message, r.status].map(esc).join(','))].join('\n');
+    const label = (c) => pricing.LABELS[c] || pricing.LEGACY_LABELS[c] || 'General (old form)';
+    const csv = ['Date,Ref,Name,Mobile,Category,Male,Female,Total Participants,Couples,Price Breakdown,Total Amount (INR),Message,Status', ...rows.map(r =>
+      [new Date(r.created_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }), r.ref || '', r.name, r.mobile, label(r.category),
+        r.males ?? '', r.females ?? '', r.participants, r.couples ?? '', r.breakdown || '',
+        r.category === 'family_custom' ? 'Custom quote' : (r.amount ?? ''), r.message, r.status].map(esc).join(','))].join('\n');
     res.set('Content-Disposition', 'attachment; filename="bookings.csv"').type('text/csv').send('﻿' + csv);
   }));
 

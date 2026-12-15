@@ -1,6 +1,6 @@
 {
   "name": "wahh-media-newyear-2027",
-  "version": "1.0.0",
+  "version": "2.2.0",
   "description": "New Year Party 2027 booking website – WAHH MEDIA × The Kaushalya Regency",
   "main": "src/server.js",
   "scripts": {

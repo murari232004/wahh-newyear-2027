@@ -85,67 +85,148 @@
     requestAnimationFrame(draw);
   }
 
-  /* ---------- booking form ---------- */
+  /* ---------- smart booking ---------- */
   const form = $('#bookingForm');
-  if (!form) return;
-  const msg = $('#formMsg'), btn = $('#bookBtn'), people = form.participants;
-  $$('[data-step]', form).forEach((b) => b.addEventListener('click', () => {
-    people.value = Math.min(50, Math.max(1, (parseInt(people.value, 10) || 1) + +b.dataset.step));
+  if (!form || !window.WahhPricing) return;
+  const P = window.WahhPricing;
+  let prices = {}; try { prices = JSON.parse(form.dataset.prices || '{}'); } catch { /* defaults */ }
+  const msg = $('#formMsg'), btn = $('#bookBtn'), btnText = $('#bookBtnText');
+  const cats = $$('.cat');
+  let base = null; // individual | couple | family
+  const famSize = prices.familySize || 5;
+
+  const category = () => base === 'family' ? form.famMode.value : base === 'individual' ? (['single_boy', 'single_girl', 'boys_group', 'girls_group'].includes(form.opt.value) ? form.opt.value : '') : base;
+  const num = (el) => (el.value === '' ? '' : Number(el.value));
+  const input = () => {
+    const c = category();
+    if (c === 'couple') return { category: c, couples: num(form.couples) }; // 1 male + 1 female per couple, always
+    if (c === 'single_boy' || c === 'single_girl') return { category: c, participants: 1 };
+    if (c === 'boys_group' || c === 'girls_group') return { category: c, participants: num(form.participants) };
+    const o = { category: c, males: num(form.males), females: num(form.females) };
+    if (c === 'family_custom') o.members = num(form.members);
+    return o;
+  };
+
+  const selectCat = (c, scroll) => {
+    base = c;
+    cats.forEach((b) => { const on = b.dataset.cat === c; b.classList.toggle('is-on', on); b.setAttribute('aria-checked', on); });
+    form.hidden = false;
+    // sensible starting counts for each category
+    if (c === 'individual') { $$('input[name=opt]', form).forEach((r) => { r.checked = false; }); form.participants.value = 2; }
+    else { const r = $(`input[name=opt][value=${c}]`, form); if (r) r.checked = true; }
+    if (c === 'family') { form.males.value = 0; form.females.value = 0; form.members.value = famSize + 1; form.famMode.value = 'family'; }
+    if (c === 'couple') form.couples.value = form.couples.value || 1;
+    clearErrs(); msg.hidden = true;
+    update();
+    if (scroll) form.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+  };
+  cats.forEach((b) => b.addEventListener('click', () => selectCat(b.dataset.cat, true)));
+  $('#changeCat').addEventListener('click', () => $('.cats').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' }));
+
+  // steppers
+  $$('.stepper', form).forEach((st) => {
+    const inp = $('input', st);
+    $$('[data-step]', st).forEach((b) => b.addEventListener('click', () => {
+      const min = Number(inp.min), max = Number(inp.max);
+      inp.value = Math.min(max, Math.max(min, (parseInt(inp.value, 10) || 0) + Number(b.dataset.step)));
+      update(true);
+    }));
+    inp.addEventListener('input', () => { inp.value = inp.value.replace(/[^\d]/g, '').slice(0, 2); update(true); });
+  });
+  $$('input[name=famMode]', form).forEach((r) => r.addEventListener('change', () => update(true)));
+  // One option list for everything: 4 Individual / Group options + Couple + Family
+  $$('input[name=opt]', form).forEach((r) => r.addEventListener('change', () => {
+    setErr('category', '');
+    if (r.value === 'couple' || r.value === 'family') { selectCat(r.value, false); return; }
+    if (base !== 'individual') {
+      base = 'individual';
+      cats.forEach((b) => { const on = b.dataset.cat === 'individual'; b.classList.toggle('is-on', on); b.setAttribute('aria-checked', on); });
+      clearErrs(); msg.hidden = true;
+    }
+    update(true);
   }));
   form.mobile.addEventListener('input', () => { form.mobile.value = form.mobile.value.replace(/[^\d+]/g, ''); });
 
   const setErr = (field, text) => {
     const el = $(`.err[data-for="${field}"]`, form); if (el) el.textContent = text || '';
-    form[field]?.closest('.field')?.classList.toggle('has-err', !!text);
+    form.elements[field]?.closest?.('.field')?.classList.toggle('has-err', !!text);
   };
-  const validate = () => {
-    const e = {};
-    const name = form.name.value.trim();
-    if (name.length < 2 || !/^[\p{L}\p{M} .'-]+$/u.test(name)) e.name = 'Please enter your full name.';
-    if (!/^(?:\+?91|0)?[6-9]\d{9}$/.test(form.mobile.value.replace(/[\s-]/g, ''))) e.mobile = 'Please enter a valid 10-digit mobile number.';
-    const p = Number(people.value);
-    if (!Number.isInteger(p) || p < 1 || p > 50) e.participants = 'Enter between 1 and 50 participants.';
-    ['name', 'mobile', 'participants'].forEach((f) => setErr(f, e[f]));
-    return e;
-  };
-  ['name', 'mobile', 'participants'].forEach((f) => form[f].addEventListener('blur', () => { if (form[f].value) validate(); }));
+  const clearErrs = () => $$('.err', form).forEach((e) => { e.textContent = ''; e.closest('.field')?.classList.remove('has-err'); });
+
+  function update(fromCount) {
+    const cat = category();
+    $$('[data-only]', form).forEach((el) => { el.hidden = !el.dataset.only.split(' ').includes(cat); });
+    $$('[data-base]', form).forEach((el) => { el.hidden = el.dataset.base !== base; });
+    if (cat === 'boys_group' || cat === 'girls_group') $('#grpLbl').textContent = cat === 'boys_group' ? 'Number of Boys (minimum 2)' : 'Number of Girls (minimum 2)';
+    if (cat === 'single_boy' || cat === 'single_girl') $('#singleCount').textContent = cat === 'single_boy' ? '1 boy' : '1 girl';
+    const r = P.calculate(input(), prices);
+    if (base === 'individual' && !cat) { r.label = 'Individual / Group Entry'; r.errors = { category: 'Choose Single Boy, Single Girl, Only Boys Group or Only Girls Group.' }; }
+    $('#selCat').textContent = r.label || '';
+    $('#sCat').textContent = r.label || '–';
+    $('#sM').textContent = r.males; $('#sF').textContent = r.females; $('#sT').textContent = r.participants;
+    $('#sB').textContent = (r.ok || r.custom) ? (r.breakdown || '–') : '–';
+    const total = $('#sTotal');
+    if (r.custom) { total.textContent = 'Custom quote'; total.classList.add('small-t'); }
+    else { total.textContent = P.inr(r.ok ? r.amount : 0); total.classList.remove('small-t'); }
+    if (cat === 'couple') $('#coupleHint').textContent = `= ${r.males} male + ${r.females} female (${r.participants} people)`;
+    btnText.textContent = r.custom ? 'REQUEST FAMILY PRICE ON WHATSAPP' : 'CONFIRM YOUR BOOKING ON WHATSAPP';
+    // live rule messages (shown once the user has started choosing counts)
+    const ruleErr = r.errors.category || r.errors.participants || r.errors.females || r.errors.males || r.errors.members || r.errors.couples || '';
+    $('#sErr').textContent = fromCount || form.dataset.tried ? ruleErr : '';
+    form.classList.toggle('is-valid', r.ok);
+    return r;
+  }
 
   const show = (html, isErr) => { msg.hidden = false; msg.className = 'form-msg' + (isErr ? ' error' : ''); msg.innerHTML = html; };
 
   form.addEventListener('submit', async (ev) => {
     ev.preventDefault();
-    const errs = validate();
-    if (Object.keys(errs).length) { form[Object.keys(errs)[0]].focus(); return; }
-    btn.disabled = true; const label = btn.innerHTML; btn.textContent = 'Preparing WhatsApp…';
-    // Open the tab synchronously so pop-up blockers allow it (desktop)
+    form.dataset.tried = '1';
+    clearErrs();
+    const r = update();
+    const errs = { ...r.errors };
+    const name = form.name.value.trim();
+    if (name.length < 2 || !/^[\p{L}\p{M} .'-]+$/u.test(name)) errs.name = 'Please enter your full name.';
+    if (!/^(?:\+?91|0)?[6-9]\d{9}$/.test(form.mobile.value.replace(/[\s-]/g, ''))) errs.mobile = 'Please enter a valid 10-digit mobile number.';
+    Object.entries(errs).forEach(([k, v]) => setErr(k, v));
+    if (Object.keys(errs).length) {
+      const first = ['participants', 'members', 'couples', 'males', 'females', 'name', 'mobile'].find((k) => errs[k]);
+      if (errs.category) { setErr('category', errs.category); $('.ind-mode').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' }); return; }
+      if (first) form.elements[first].focus(); else $('#sErr').scrollIntoView({ block: 'center' });
+      return;
+    }
+    btn.disabled = true; const label = btnText.textContent; btnText.textContent = 'Preparing WhatsApp…';
     const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
     const win = isMobile ? null : window.open('', '_blank');
     try {
       const res = await fetch('/api/bookings', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: form.name.value, mobile: form.mobile.value, participants: Number(people.value), message: form.message.value, website: form.website.value }),
+        body: JSON.stringify({ ...input(), name: form.name.value, mobile: form.mobile.value, message: form.message.value, website: form.website.value }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         win?.close();
-        if (data.errors) { Object.entries(data.errors).forEach(([k, v]) => setErr(k, v)); show('Please fix the highlighted fields.', true); }
+        if (data.errors) { Object.entries(data.errors).forEach(([k, v]) => setErr(k, v)); show(Object.values(data.errors).map((t) => String(t).replace(/</g, '&lt;')).join('<br>'), true); }
         else show(String(data.error || 'Could not submit. Please try again.').replace(/</g, '&lt;'), true);
         return;
       }
-      const url = data.waUrl;
-      const a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; a.className = 'btn btn-gold'; a.textContent = 'Open WhatsApp again';
-      show(`<h4>Almost done! Your request is saved (Ref: ${data.ref.replace(/[^\w-]/g, '')})</h4>
-        <p>WhatsApp is opening with your booking message. <strong>Tap Send in WhatsApp to complete your booking.</strong>
-        Your entry is confirmed only after the organisers reply to you on WhatsApp.</p>`);
+      const a = document.createElement('a'); a.href = data.waUrl; a.target = '_blank'; a.rel = 'noopener'; a.className = 'btn btn-gold'; a.textContent = 'Open WhatsApp again';
+      const ref = String(data.ref).replace(/[^\w-]/g, '');
+      show(data.custom
+        ? `<h4>Request saved (Ref: ${ref})</h4><p>WhatsApp is opening with your custom family price request. <strong>Tap Send in WhatsApp</strong> and the organisers will reply with your family price. Your booking is not confirmed yet.</p>`
+        : `<h4>Almost done! (Ref: ${ref})</h4><p>WhatsApp is opening with your booking details. <strong>Tap Send in WhatsApp to complete your booking.</strong> Your entry is confirmed only after the organisers reply to you on WhatsApp.</p>`);
       msg.appendChild(a);
-      form.reset(); people.value = 1;
-      if (win && !win.closed) win.location.href = url; else window.location.href = url;
+      if (win && !win.closed) win.location.href = data.waUrl; else window.location.href = data.waUrl;
     } catch {
       win?.close();
       show('Network error. Please check your internet and try again.', true);
     } finally {
-      btn.disabled = false; btn.innerHTML = label;
+      btn.disabled = false; btnText.textContent = label;
       msg.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
     }
   });
+
+  // Deep links like /#book-couple preselect a category
+  const m = location.hash.match(/^#book-(individual|couple|family)$/);
+  if (m) selectCat(m[1], true);
 })();

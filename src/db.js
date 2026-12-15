@@ -12,6 +12,12 @@ CREATE TABLE IF NOT EXISTS bookings (id TEXT PRIMARY KEY, name TEXT NOT NULL, mo
 CREATE TABLE IF NOT EXISTS admins (id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL, created_at TEXT NOT NULL);
 `;
 
+// Columns added in v2 (smart booking). Added in place: existing rows are kept untouched.
+const BOOKING_COLUMNS = [
+  ['category', 'TEXT'], ['males', 'INTEGER'], ['females', 'INTEGER'], ['couples', 'INTEGER'],
+  ['amount', 'INTEGER'], ['breakdown', 'TEXT'], ['ref', 'TEXT'],
+];
+
 async function createDb() {
   if (process.env.DATABASE_URL) {
     const { Pool } = require('pg');
@@ -24,6 +30,7 @@ async function createDb() {
     for (const stmt of SCHEMA.replace(/BLOB/g, 'BYTEA').split(';').map(s => s.trim()).filter(Boolean)) {
       await pool.query(stmt);
     }
+    for (const [col, type] of BOOKING_COLUMNS) await pool.query(`ALTER TABLE bookings ADD COLUMN IF NOT EXISTS ${col} ${type}`);
     return {
       kind: 'postgres',
       all: async (sql, p = []) => (await pool.query(toPg(sql), p)).rows,
@@ -37,6 +44,8 @@ async function createDb() {
   const db = new DatabaseSync(file);
   db.exec('PRAGMA journal_mode = WAL;');
   db.exec(SCHEMA);
+  const have = new Set(db.prepare('PRAGMA table_info(bookings)').all().map(r => r.name));
+  for (const [col, type] of BOOKING_COLUMNS) if (!have.has(col)) db.exec(`ALTER TABLE bookings ADD COLUMN ${col} ${type}`);
   const norm = (p) => p.map(v => (Buffer.isBuffer(v) ? new Uint8Array(v) : v === undefined ? null : v));
   return {
     kind: 'sqlite',

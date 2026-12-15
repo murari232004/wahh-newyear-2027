@@ -27,26 +27,44 @@ const DEFAULTS = {
     startISO: '2026-12-31T19:00:00+05:30',
     endISO: '2027-01-01T00:00:00+05:30',
     venue: 'KAUSHALYA REGENCY, VIDYAPITH CHOWK',
+    venueName: 'THE KAUSHALYA REGENCY',
+    venueArea: 'VIDYAPITH CHOWK',
     mapQuery: 'Kaushalya Regency, Vidyapith Chowk',
     price: 'Starting @ ₹299',
     priceValue: 299,
     description: 'Ring in 2027 at the biggest New Year celebration in town. Five hours of non-stop music, dance and performances with a live DJ, games and a countdown to midnight you will not forget.',
     activities: [
-      { name: 'Dance', icon: 'dance', text: 'Open dance floor all night long' },
-      { name: 'Live DJ', icon: 'dj', text: 'Non-stop party anthems & Bollywood hits' },
-      { name: 'Live Performances', icon: 'mic', text: 'Special on-stage acts through the night' },
-      { name: 'Games', icon: 'game', text: 'Fun games, prizes and surprises' },
+      { name: 'Live DJ', icon: 'dj', text: 'Non-stop party music from the live DJ all night' },
+      { name: 'Dance Performances', icon: 'dance', text: 'Dance performances that get the whole floor moving' },
+      { name: 'Live Performances', icon: 'mic', text: 'Live on-stage performances through the night' },
+      { name: 'Exciting Games', icon: 'game', text: 'Fun party games to play with your crew' },
+      { name: 'New Year Celebration', icon: 'sparkles', text: 'Count down to midnight and welcome 2027 together' },
+      { name: 'Entertainment & Party Vibes', icon: 'music', text: 'Five hours of music, lights and pure party energy' },
     ],
   },
   whatsapp: {
     bookingNumber: '919296147869',
     contacts: ['9296147869', '9304207817'],
     template:
-      '🎉 *NEW YEAR PARTY 2027 – Entry Booking*\n\n' +
-      '*Name:* {name}\n*Mobile:* {mobile}\n*Participants:* {participants}\n*Message:* {message}\n\n' +
-      'Please confirm my entry and share the payment details. (Ref: {ref})',
+      '🎉 *NEW YEAR PARTY 2027 – BOOKING ENQUIRY*\n\n' +
+      '*Name:* {name}\n*Mobile:* {mobile}\n*Category:* {category}\n' +
+      '*Male Participants:* {males}\n*Female Participants:* {females}\n*Total Participants:* {participants}\n' +
+      '*Price Breakdown:* {breakdown}\n*Total Amount:* {total}\n*Message:* {message}\n\n' +
+      'Please confirm my booking. (Ref: {ref})',
+    customTemplate:
+      '👨‍👩‍👧‍👦 *NEW YEAR PARTY 2027 – CUSTOM FAMILY PRICE REQUEST*\n\n' +
+      '*Name:* {name}\n*Mobile:* {mobile}\n*Category:* {category}\n' +
+      '*Total Family Members:* {participants}\n*Male Members:* {males}\n*Female Members:* {females}\n*Message:* {message}\n\n' +
+      'Please share the family price for our group. (Ref: {ref})',
   },
+  pricing: { individual: 299, couple: 499, family: 999, familySize: 5 },
 };
+
+// Values shipped in v1 — if an admin never changed them, upgrade them to the v2 versions.
+const V1_TEMPLATE = '🎉 *NEW YEAR PARTY 2027 – Entry Booking*\n\n' +
+  '*Name:* {name}\n*Mobile:* {mobile}\n*Participants:* {participants}\n*Message:* {message}\n\n' +
+  'Please confirm my entry and share the payment details. (Ref: {ref})';
+const V1_ACTIVITY_NAMES = 'Dance|Live DJ|Live Performances|Games';
 
 async function getSetting(db, key) {
   const row = await db.get('SELECT value FROM settings WHERE key = ?', [key]);
@@ -101,6 +119,18 @@ async function seed(db) {
   const sec = await db.get('SELECT value FROM settings WHERE key = ?', ['__secret']);
   if (!sec) await db.run('INSERT INTO settings (key, value) VALUES (?, ?)', ['__secret', crypto.randomBytes(32).toString('hex')]);
 
+  // v2 upgrade of untouched v1 defaults (never overwrites anything the admin edited)
+  const wa = await db.get('SELECT value FROM settings WHERE key = ?', ['whatsapp']);
+  if (wa) {
+    const v = JSON.parse(wa.value);
+    if (v.template === V1_TEMPLATE) { v.template = DEFAULTS.whatsapp.template; await setSetting(db, 'whatsapp', v); }
+  }
+  const ev = await db.get('SELECT value FROM settings WHERE key = ?', ['event']);
+  if (ev) {
+    const v = JSON.parse(ev.value);
+    if ((v.activities || []).map(a => a.name).join('|') === V1_ACTIVITY_NAMES) { v.activities = DEFAULTS.event.activities; await setSetting(db, 'event', v); }
+  }
+
   // First-run content taken from the event poster
   const seeded = await db.get('SELECT value FROM settings WHERE key = ?', ['__seeded']);
   if (seeded) return;
@@ -126,7 +156,7 @@ async function seed(db) {
     await db.run('INSERT INTO sponsors (id, name, kind, image_id, sort_order, created_at) VALUES (?, ?, ?, ?, ?, ?)',
       [uid(), name, kind, imageId, i++, now()]);
   }
-  for (const key of ['site', 'event', 'whatsapp']) await setSetting(db, key, DEFAULTS[key]);
+  for (const key of ['site', 'event', 'whatsapp', 'pricing']) await setSetting(db, key, DEFAULTS[key]);
   await db.run('INSERT INTO settings (key, value) VALUES (?, ?)', ['__seeded', now()]);
 }
 
