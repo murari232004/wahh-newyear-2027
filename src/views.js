@@ -119,7 +119,7 @@ ${banners[0] ? `<link rel="preload" as="image" href="/img/${esc(banners[0].image
   <div class="wrap cta-inner">
     <div class="cta-text">
       <p class="cta-title"><span class="script">New Year</span> <span class="gold-text">${esc(event.title.replace(/^NEW YEAR\s*/i, '') || event.title)}</span></p>
-      <p class="cta-meta">${icon('calendar')} ${esc(event.dateText)} <span class="sep">•</span> ${icon('clock')} ${esc(event.timeText)} <span class="sep">•</span> ${icon('ticket')} ${esc(event.price)}</p>
+      <p class="cta-meta"><span class="mi">${icon('calendar')} ${esc(event.dateText)}</span> <span class="sep">•</span> <span class="mi">${icon('clock')} ${esc(event.timeText)}</span> <span class="sep">•</span> <span class="mi">${icon('ticket')} ${esc(event.price)}</span></p>
     </div>
     <div class="countdown" id="countdown" data-start="${esc(event.startISO)}" aria-live="polite">
       <div><b data-u="d">--</b><span>Days</span></div><div><b data-u="h">--</b><span>Hrs</span></div><div><b data-u="m">--</b><span>Min</span></div><div><b data-u="s">--</b><span>Sec</span></div>
@@ -263,7 +263,7 @@ ${banners[0] ? `<link rel="preload" as="image" href="/img/${esc(banners[0].image
         </div>
         <div class="field">
           <label for="f-mobile">Mobile Number <em>*</em></label>
-          <div class="phone"><span>+91</span><input id="f-mobile" name="mobile" type="tel" inputmode="numeric" autocomplete="tel-national" required maxlength="14" placeholder="10-digit mobile number"></div>
+          <div class="phone"><span>+91</span><input id="f-mobile" name="mobile" type="tel" inputmode="numeric" autocomplete="tel-national" required maxlength="14" placeholder="10-digit mobile no."></div>
           <small class="err" data-for="mobile"></small>
         </div>
         <div class="field">

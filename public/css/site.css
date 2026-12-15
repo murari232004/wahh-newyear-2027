@@ -258,7 +258,7 @@ input:focus,textarea:focus{border-color:var(--gold2);box-shadow:0 0 0 4px rgba(2
 .cat-list .note{display:block;background:none;padding:2px 4px;color:var(--muted);font-size:13px}
 .cat-cta{margin-top:auto;padding:11px 26px;border-radius:999px;border:1px solid var(--gold2);color:var(--gold2);font-weight:700;letter-spacing:.12em;font-size:13px;text-transform:uppercase}
 .cat.is-on .cat-cta{background:var(--gold-btn);color:#2a0800;border-color:transparent}
-.cat.is-on .cat-cta::before{content:"✓ ";}
+.cat.is-on .cat-cta::before{content:"✓\00a0";}
 
 .book-panel{display:grid;grid-template-columns:1.25fr 1fr;gap:24px;align-items:start;margin-top:10px;animation:fadeUp .5s ease both}
 .book-panel[hidden]{display:none}
@@ -338,3 +338,206 @@ input:focus,textarea:focus{border-color:var(--gold2);box-shadow:0 0 0 4px rgba(2
 .opt-head{grid-column:1/-1;margin:6px 0 0;font-size:12px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:var(--orange)}
 .opt-head:not(:first-child){margin-top:10px}
 .ind-mode .opt-couple b,.ind-mode .opt-family b{color:#ffd6a0}
+
+/* =====================================================================
+   v2.3 MOBILE RESPONSIVENESS
+   Everything below only applies to tablet/mobile widths (or is a
+   no-visual-change safety rule), so the desktop design stays the same.
+   ===================================================================== */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+html,body{overflow-x:hidden;max-width:100%}
+@supports (overflow:clip){html,body{overflow-x:clip}}
+/* Grid/flex children may shrink below their content width (prevents text pushing cards off-screen) */
+.book-grid>*,.book-panel>*,.venue-grid>*,.counts>*,.cats>*,.cards>*,.acts>*,.ind-mode>*,.fam-mode>*,.sum-rows>div>*,.venue-dl>div>*{min-width:0}
+.cat-name,.cat-list span,.sum-rows dd,.venue-dl dd,.info p,.act h3,.act p{overflow-wrap:anywhere}
+.cta-meta .mi{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.stepper button,.ind-mode label,.fam-mode label,.cat,.chip,.btn{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+
+/* ---------- Tablet (≤ 980px) ---------- */
+@media (max-width:980px){
+  .cats{max-width:620px;margin:0 auto}
+  .book-panel{max-width:620px;margin-left:auto;margin-right:auto}
+  .venue-grid{max-width:620px;margin:0 auto}
+  .chip{min-height:40px;padding:8px 14px}
+}
+
+/* ---------- Mobile (≤ 720px) ---------- */
+@media (max-width:720px){
+  .wrap{padding:0 18px}
+  .section{padding:clamp(48px,12vw,64px) 0}
+  .h1{font-size:clamp(28px,8.6vw,40px);line-height:1.12}
+  .h2{font-size:clamp(23px,7vw,32px);line-height:1.15;margin-bottom:10px}
+  .lead{font-size:clamp(15px,4.2vw,17px);line-height:1.55}
+  .eyebrow{font-size:11px;letter-spacing:.2em;line-height:1.6}
+  .intro .eyebrow .muted-x{letter-spacing:.12em}
+  .script{letter-spacing:0}
+
+  /* hero banner: no zoom animation (it caused sideways scrolling on phones) */
+  .slide.is-active .slide-img{animation:none;transform:none}
+  .slide-img{width:100%;max-width:100%}
+  .sl-arrow{width:32px;height:32px;background:rgba(0,0,0,.35)}
+  .sl-arrow .ico{width:18px;height:18px}
+  .prev{left:6px}.next{right:6px}
+  .dot{width:8px;height:8px}.dot.is-active{width:22px}
+
+  /* strip under the banner */
+  .cta-inner{padding-top:18px;padding-bottom:20px;gap:14px}
+  .cta-title{font-size:clamp(22px,6.8vw,30px)}
+  .cta-meta{font-size:13px;gap:4px 8px;line-height:1.5}
+  .cta-meta .sep{display:none}
+  .countdown{gap:8px}
+  .countdown div{padding:8px 4px;border-radius:12px}
+  .countdown b{font-size:clamp(19px,6vw,26px)}
+  .countdown span{font-size:10px;letter-spacing:.12em}
+  .cta-strip .btn-lg{width:100%}
+
+  /* intro */
+  .lineup{font-size:15px;flex-wrap:wrap;justify-content:center}
+  .intro-chips{flex-direction:column;align-items:stretch}
+  .intro-chips span{justify-content:center;text-align:center;font-size:13.5px;padding:10px 14px}
+
+  /* highlights */
+  .act{padding:20px 12px;border-radius:16px}
+  .act-ico{width:54px;height:54px;margin-bottom:10px;box-shadow:0 0 0 4px rgba(255,211,77,.1),0 0 24px rgba(255,170,0,.35)}
+  .act-ico .ico.big{width:26px;height:26px}
+  .act h3{font-size:clamp(14px,4vw,16px);line-height:1.25}
+  .act p{font-size:clamp(12.5px,3.5vw,14px);line-height:1.45}
+
+  /* booking: 3 category cards */
+  .book .lead{margin-bottom:12px}
+  .step-title{font-size:13px;letter-spacing:.1em;margin:26px 0 12px;gap:10px;line-height:1.35}
+  .book-panel .step-title{flex-wrap:wrap}
+  .step-title b{width:28px;height:28px;font-size:13px}
+  .cats{gap:14px}
+  .cat{padding:22px 16px 18px;gap:6px;border-radius:18px}
+  .cat:hover{transform:none}
+  .cat-badge{top:12px;right:12px;font-size:10px;padding:4px 8px}
+  .cat-ico{width:54px;height:54px}
+  .cat-ico .ico.big{width:26px;height:26px}
+  .cat-name{font-size:clamp(17px,5.2vw,20px);line-height:1.25;margin-top:4px}
+  .cat-price{font-size:14px}
+  .cat-price b{font-size:clamp(30px,9vw,38px);font-weight:900}
+  .cat-list{gap:6px;margin:8px 0 4px}
+  .cat-list span{flex-wrap:wrap;align-items:baseline;gap:2px 10px;padding:9px 12px;font-size:14px;line-height:1.4}
+  .cat-list i{margin-left:auto}
+  .cat-list .note{font-size:12.5px;line-height:1.45;text-align:center}
+  .cat-cta{padding:12px 28px;min-height:44px;display:inline-flex;align-items:center}
+
+  /* booking form */
+  .book-panel{gap:16px}
+  .form{padding:20px 16px}
+  .book-panel .step-title .chip{margin-left:auto;min-height:40px;padding:8px 14px;font-size:12.5px}
+  .sel-cat{font-size:16px;line-height:1.35;margin-bottom:12px}
+  .ind-mode,.fam-mode{grid-template-columns:1fr;gap:8px}
+  .ind-mode label,.fam-mode label{min-height:56px;padding:12px 14px}
+  .ind-mode b{font-size:15.5px}
+  .ind-mode small{font-size:12.5px;line-height:1.4;display:block}
+  .opt-head{font-size:11px;letter-spacing:.14em}
+  .field{margin-bottom:16px}
+  input,textarea{font-size:16px;padding:13px 14px;min-height:50px} /* 16px stops iPhone auto-zoom */
+  textarea{min-height:96px}
+  .phone span{padding:0 12px;flex:none}
+  .phone input{min-width:0;flex:1}
+  .stepper{width:100%}
+  .stepper button{width:56px;min-height:50px;flex:none;font-size:24px}
+  .stepper input{flex:1;font-size:18px}
+  .fixed-count{padding:13px 14px}
+  .summary{padding:20px 16px}
+  .sum-head{font-size:12.5px}
+  .sum-rows div{padding:9px 0;gap:10px}
+  .sum-rows dt{font-size:13.5px;flex:none;max-width:45%}
+  .sum-rows dd{font-size:14.5px}
+  .sum-break dt{max-width:none}
+  .sum-total{padding:14px 10px;margin:14px 0 10px}
+  .sum-total b{font-size:clamp(34px,11vw,46px)}
+  .sum-total b.small-t{font-size:clamp(24px,7vw,30px)}
+  .summary .btn{min-height:60px;font-size:15px;padding:14px 18px;letter-spacing:.04em}
+  .fine{font-size:12.5px;line-height:1.5}
+  .form-msg{padding:14px;font-size:14px}
+  .form-msg .btn{width:100%}
+
+  /* event details cards */
+  .cards{grid-template-columns:1fr;gap:12px;margin-top:26px}
+  .info{padding:18px 18px 18px 72px;position:relative;min-height:84px}
+  .info:hover{transform:none}
+  .info .ico.big{position:absolute;left:20px;top:20px;width:30px;height:30px;margin:0}
+  .info h3{font-size:11.5px;letter-spacing:.18em}
+  .info p{font-size:16px;line-height:1.35}
+  .info .price{font-size:22px}
+  .info .link{margin-top:6px}
+
+  /* venue */
+  .venue-grid{gap:16px}
+  .venue-card{padding:22px 18px}
+  .venue-dl div{flex-wrap:wrap;gap:2px 12px;padding:10px 0}
+  .venue-dl dd{margin-left:auto}
+  .venue-actions{flex-direction:column}
+  .venue-actions .btn{width:100%;min-height:50px}
+  .map{aspect-ratio:4/3}
+
+  /* sponsors, contact, footer */
+  .logos{gap:14px}
+  .logo-tile{width:calc(50% - 7px)}
+  .logo-frame{height:auto;aspect-ratio:4/3;padding:10px}
+  .logo-tile figcaption{font-size:12.5px}
+  .contact-row{gap:12px}
+  .contact-card{padding:20px 16px}
+  .contact-card .num{font-size:clamp(20px,6.4vw,24px)}
+  .row-btns .btn{flex:1;min-height:44px}
+  .footer{padding:36px 0 104px}
+  .foot{gap:18px}
+  .foot-brand{font-size:21px}
+  .foot p{font-size:14px;line-height:1.55}
+
+  /* nav + sticky booking bar */
+  .nav{padding:10px 14px;gap:10px}
+  .brand{font-size:16px;min-width:0}
+  .brand span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .nav .btn-sm{padding:10px 14px;font-size:12px;flex:none}
+  .sticky-book{left:10px;right:10px;padding:15px 12px;font-size:13.5px;white-space:normal;text-align:center;line-height:1.25}
+}
+
+/* ---------- Large phones (≤ 430px: iPhone Pro Max / Plus, big Androids) ---------- */
+@media (max-width:430px){
+  .wrap{padding:0 16px}
+  .cat-list{grid-template-columns:1fr}
+  .cta-meta{flex-direction:column;gap:4px}
+}
+
+/* ---------- Standard phones (≤ 390px: iPhone 12–15, Pixel) ---------- */
+@media (max-width:390px){
+  .acts{gap:10px}
+  .act{padding:18px 10px}
+  .form,.summary{padding:18px 14px}
+  .cat{padding:20px 14px 16px}
+  .ind-mode label{gap:10px}
+}
+
+/* ---------- Small phones (≤ 375px: iPhone SE / mini, compact Androids) ---------- */
+@media (max-width:375px){
+  .wrap{padding:0 14px}
+  .countdown{gap:6px}
+  .countdown span{letter-spacing:.06em}
+  .nav .btn-sm{padding:9px 12px;font-size:11.5px}
+  .stepper button{width:50px}
+}
+
+/* ---------- Very small phones (≤ 340px: 320px devices) ---------- */
+@media (max-width:340px){
+  .wrap{padding:0 12px}
+  .acts{grid-template-columns:1fr}
+  .act{display:grid;grid-template-columns:48px 1fr;column-gap:12px;text-align:left;align-items:center;padding:14px}
+  .act-ico{width:48px;height:48px;margin:0;grid-row:span 2}
+  .act-ico .ico.big{width:22px;height:22px}
+  .act p{grid-column:2}
+  .brand{font-size:14px;letter-spacing:.04em}
+  .cat-list span{font-size:13px;padding:8px 10px}
+  .form,.summary{padding:16px 12px}
+  .stepper button{width:46px}
+  .phone span{padding:0 10px}
+  .sum-rows dt{font-size:12.5px}
+  .summary .btn{font-size:14px;padding:14px 12px}
+  .info{padding-left:62px}
+  .info .ico.big{left:16px}
+  .logo-tile figcaption{font-size:11.5px}
+}
